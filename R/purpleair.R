@@ -433,12 +433,12 @@ pa_process_daily <- function(pa_raw, pa_sensors, timezone = "America/Los_Angeles
 pa_clean_spatial_outliers <- function(spatv) {
 
   region_stats2 <- function(ind, var) {
-    mean <- mean(var[ind])
-    std <- sd(var[ind])
+    mean <- mean(var[ind], na.rm = TRUE)
+    std <- sd(var[ind], na.rm = TRUE)
     n <- length(ind)
     data.frame(mean, std, n)
   }
-  
+
   # Need to convert to sf to use the operator we need
   sfs <- sf::st_as_sf(spatv)
   
@@ -448,9 +448,11 @@ pa_clean_spatial_outliers <- function(spatv) {
     tidyr::replace_na(list(std = 0)) %>%
     mutate(ZScore = (PM25_log - mean) / std,
            Outlier = if_else(abs(ZScore) >= 1.5, 1, 0),
-           Outlier = if_else(n == 1 & PM25_log > 7, 1, Outlier))
+           Outlier = if_else(n == 1,
+                             if_else(PM25_log > 7, 1, 0),
+                             Outlier))
   good_devices <- filter(sfs, Outlier == 0)
-    
+
   # convert back to terra
   spat <- terra::vect(good_devices)
   
